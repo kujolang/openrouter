@@ -116,6 +116,7 @@ func request(client, path, method, payload, stream) {
     if type(payload) == "dict" { options["_body"] := to_json(payload) }
     if stream { options["stream"] := true }
     result := transport(base+path,options)
+    if type(result) != "result" { return Err("OpenRouter transport must return a Result.") }
     match result {
         case Err(error): { return Err(redact(to_string(error),key)) }
         case Ok(response): {
@@ -132,7 +133,6 @@ func request(client, path, method, payload, stream) {
             }
             return Ok(safe_response)
         }
-        case other: { return Err("OpenRouter transport must return a Result.") }
     }
 }
 

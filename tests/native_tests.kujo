@@ -56,3 +56,12 @@ test "native chat streams handle keepalives and reject truncation and errors" {
     assert_false(client_chat(interrupted,{"stream":true})["ok"])
     assert_false(parse_stream([2],"")["ok"])
 }
+
+test "malformed native transport reply returns a structured failure" {
+    client := create_client({"api_key":"fixture-key","transport":func(url,options) {
+        return {"_status":200,"_body":"{}"}
+    }})
+    result := client_chat(client,{})
+    assert_false(result["ok"])
+    assert_equal(result["message"],"OpenRouter transport must return a Result.")
+}
