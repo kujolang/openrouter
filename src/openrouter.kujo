@@ -56,6 +56,7 @@ func redact_wire(text, key) {
         data := parse_json(text)
         safe_data := redact_value(data,key)
         if safe_data != data { return to_json(safe_data) }
+        return text
     } except error { }
     encoded_key := to_json(key)
     escaped_key := substring(encoded_key,1,len(encoded_key)-1)
@@ -85,6 +86,17 @@ func create_client_impl(config) {
     problem := ""
     if base == "" { problem = "OpenRouter base URL must be HTTPS." }
     return {"base_url":base,"api_key":key,"timeout":get(config,"timeout",60.0),"transport":get(config,"transport",null),"validation_error":problem,"http_referer":get(config,"http_referer",""),"app_title":get(config,"app_title","")}
+}
+
+func sanitize_response(response,key) {
+    safe_response := {}
+    for name in keys(response) {
+        safe_name := name
+        if name != "_body" && name != "_status" && name != "_headers" { safe_name = redact(name,key) }
+        if name == "_body" { safe_response[safe_name] := redact_wire(response[name],key) }
+        else { safe_response[safe_name] := redact_value(response[name],key) }
+    }
+    return safe_response
 }
 
 func request(client, path, method, payload, stream) {
@@ -124,14 +136,8 @@ func request(client, path, method, payload, stream) {
             if type(status) != "int" || status < 100 || status > 599 { return Err("OpenRouter returned an invalid HTTP status.") }
             body := get(response,"_body","")
             if type(body) != "string" || byte_length(body) > 8388608 { return Err("OpenRouter returned an invalid or oversized HTTP body.") }
-            safe_response := {}
-            for name in keys(response) {
-                safe_name := name
-                if name != "_body" && name != "_status" && name != "_headers" { safe_name = redact(name,key) }
-                if name == "_body" { safe_response[safe_name] := redact_wire(response[name],key) }
-                else { safe_response[safe_name] := redact_value(response[name],key) }
-            }
-            return Ok(safe_response)
+            if stream && status >= 200 && status <= 299 { return Ok(response) }
+            return Ok(sanitize_response(response,key))
         }
     }
 }
@@ -188,6 +194,7 @@ func stream_map(response,key) {
         }
     }
     if !terminal { return {"ok":false,"status_code":status,"message":"OpenRouter stream ended before a terminal choice."} }
+    response = sanitize_response(response,key)
     safe_events := redact_value(events,key)
     assembled := join(text,"")
     stitched := redact(assembled,key) != assembled
