@@ -1,6 +1,6 @@
 [package]
 name = "openrouter"
-version = "0.1.2"
+version = "0.2.0"
 description = "Native OpenRouter chat and routing client for Kujo with an AI SDK driver."
 license = "MIT"
 repository = "https://github.com/kujolang/openrouter"
